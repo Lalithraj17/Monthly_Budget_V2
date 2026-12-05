@@ -95,6 +95,13 @@ button{cursor:pointer}
 .toast.ok{background:var(--accent);color:var(--accent-ink)}
 .toast span{flex:1}
 .toast button{border:none;background:rgba(255,255,255,.2);color:inherit;border-radius:8px;min-width:44px;min-height:36px}
+.dlg-back{position:fixed;inset:0;background:rgba(10,20,30,.55);display:flex;align-items:center;justify-content:center;padding:20px;z-index:1000}
+.dlg{background:var(--surface);color:var(--ink);border:1px solid var(--line);border-radius:16px;padding:20px;max-width:340px;width:100%;box-shadow:0 10px 40px rgba(0,0,0,.3)}
+.dlg p{margin:0 0 16px;font-size:1rem}
+.dlg .row{display:flex;gap:10px;justify-content:flex-end}
+.dlg button{min-height:44px;padding:0 18px;border-radius:12px;border:1px solid var(--line);background:var(--surface);font-weight:600}
+.dlg button.ok{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+.dlg button.danger{background:var(--warn);color:#fff;border-color:var(--warn)}
 </style>
 </head>
 <body>
@@ -205,9 +212,27 @@ button{cursor:pointer}
 <div class="toasts" id="toasts"></div>
 
 <script>
+function confirmDialog(message, okLabel, danger){
+  return new Promise(resolve => {
+    const back = document.createElement("div");
+    back.className = "dlg-back";
+    back.innerHTML = '<div class="dlg" role="alertdialog" aria-modal="true"><p></p><div class="row">' +
+      '<button type="button" class="cancel">Cancel</button><button type="button" class="' + (danger ? "danger" : "ok") + ' yes"></button></div></div>';
+    back.querySelector("p").textContent = message;
+    back.querySelector(".yes").textContent = okLabel || "Yes";
+    const done = v => { document.removeEventListener("keydown", onKey); back.remove(); resolve(v); };
+    const onKey = e => { if (e.key === "Escape") done(false); };
+    document.addEventListener("keydown", onKey);
+    back.querySelector(".cancel").onclick = () => done(false);
+    back.querySelector(".yes").onclick = () => done(true);
+    back.addEventListener("click", e => { if (e.target === back) done(false); });
+    document.body.appendChild(back);
+    back.querySelector(".cancel").focus();
+  });
+}
 const KEY = "budget-split-data";
 let state = {
-  symbol: "$",
+  symbol: "₹",
   cats: ["Housing","Food","Transport","Bills","Fun","Health","Other"],
   alloc: {},      // { "2026-11": { Food: 400, ... } } base split
   income: [],     // { id, date, time, amount, cat, note } money received
@@ -225,7 +250,7 @@ function shift(ym,n){ const [y,m] = ym.split("-").map(Number); return ymOf(new D
 function esc(s){ return String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c])); }
 function money(n){
   const v = Math.round(n*100)/100;
-  return (v < 0 ? "-" : "") + state.symbol + Math.abs(v).toLocaleString(undefined,{minimumFractionDigits:0,maximumFractionDigits:2});
+  return (v < 0 ? "-" : "") + state.symbol + (state.symbol.length > 1 ? " " : "") + Math.abs(v).toLocaleString(undefined,{minimumFractionDigits:0,maximumFractionDigits:2});
 }
 function num(v){ const n = parseFloat(String(v).replace(",", ".")); return isFinite(n) ? n : NaN; }
 function fmtTime(t){
@@ -235,9 +260,11 @@ function fmtTime(t){
 }
 
 async function load(){
-  try { if (window.storage){ const r = await window.storage.get(KEY); if (r && r.value){ state = Object.assign(state, JSON.parse(r.value)); return; } } } catch(e){}
+  try { if (window.storage){ const r = await window.storage.get(KEY); if (r && r.value){ state = Object.assign(state, JSON.parse(r.value)); migrate(); return; } } } catch(e){}
   try { const v = localStorage.getItem(KEY); if (v) state = Object.assign(state, JSON.parse(v)); } catch(e){}
+  migrate();
 }
+function migrate(){ if (!state.symbol || state.symbol === "$" || state.symbol === "Rs") state.symbol = "₹"; }
 async function save(){
   try { if (window.storage) await window.storage.set(KEY, JSON.stringify(state)); } catch(e){}
   try { localStorage.setItem(KEY, JSON.stringify(state)); } catch(e){}
@@ -245,7 +272,8 @@ async function save(){
 
 /* ---------- calculations ---------- */
 function spentIn(ym, cat){
-  return state.expenses.filter(e => e.date.startsWith(ym) && e.cat === cat).reduce((s,e) => s + e.amount, 0);
+  // net spent = expenses minus money received (received money reduces "spent", increases "left")
+  return state.expenses.filter(e => e.date.startsWith(ym) && e.cat === cat).reduce((s,e) => s + e.amount, 0) - incomeIn(ym, cat);
 }
 function incomeIn(ym, cat){
   return state.income.filter(e => e.date.startsWith(ym) && e.cat === cat).reduce((s,e) => s + e.amount, 0);
@@ -254,7 +282,7 @@ function baseIn(ym, cat){
   const a = state.alloc[ym];
   return a && a[cat] != null ? a[cat] : 0;
 }
-function allocated(ym, cat){ return baseIn(ym, cat) + incomeIn(ym, cat); }
+function allocated(ym, cat){ return baseIn(ym, cat); }
 function remaining(ym, cat){ return allocated(ym, cat) - spentIn(ym, cat); }
 function hasSplitFor(ym){
   return !!state.alloc[ym] || state.income.some(e => e.date.startsWith(ym));
@@ -316,10 +344,12 @@ function render(){
   const monthIn = state.income.filter(e => e.date.startsWith(view));
   const spent = monthExp.reduce((s,e) => s + e.amount, 0);
   const base = state.alloc[view] ? Object.values(state.alloc[view]).reduce((s,v) => s + v, 0) : 0;
-  const total = base + monthIn.reduce((s,e) => s + e.amount, 0);
+  const received = monthIn.reduce((s,e) => s + e.amount, 0);
+  const total = base; // money received is NOT added to the total
+  const netSpent = spent - received; // received money reduces "spent"
   $("sumTotal").textContent = money(total);
-  $("sumSpent").textContent = money(spent);
-  $("sumLeft").textContent = money(total - spent);
+  $("sumSpent").textContent = money(netSpent);
+  $("sumLeft").textContent = money(total - netSpent);
 
   let cards = "", alerts = "";
   state.cats.forEach(c => {
@@ -330,7 +360,7 @@ function render(){
     const left = a - s;
     const zero = hasSplit && left <= 0;
     const low = hasSplit && !zero && a > 0 && left / a <= 0.2;
-    const pct = a > 0 ? Math.min(100, s / a * 100) : (s > 0 ? 100 : 0);
+    const pct = a > 0 ? Math.max(0, Math.min(100, s / a * 100)) : (s > 0 ? 100 : 0);
     if (zero) alerts += '<div class="alert">' + esc(c) + ': ' + (left < 0 ? 'over by ' + money(-left) : money(0) + ' left') + '</div>';
     cards += '<div class="card' + (zero ? ' zero' : '') + '"><h3>' + esc(c) + '</h3>' +
       '<p class="left' + (zero ? ' zero' : low ? ' low' : '') + '">' + money(left) + '</p>' +
@@ -391,13 +421,14 @@ function renderSplitRows(){
     '<button class="x" data-rm="' + esc(c) + '" aria-label="Remove ' + esc(c) + '">&times;</button></div>'
   ).join("");
 }
-$("splitRows").addEventListener("click", e => {
+$("splitRows").addEventListener("click", async e => {
   const b = e.target.closest("[data-rm]"); if (!b) return;
   const c = b.dataset.rm;
   if (state.expenses.some(x => x.cat === c) || state.income.some(x => x.cat === c)){
     $("splitErr").textContent = c + " has history. Delete its entries first to remove this category.";
     return;
   }
+  if (!(await confirmDialog('Remove the category "' + c + '" from your split?', "Remove", true))) return;
   readDraft(); delete draft[c];
   state.cats = state.cats.filter(x => x !== c);
   Object.values(state.alloc).forEach(a => delete a[c]);
@@ -429,7 +460,8 @@ $("saveSplit").onclick = async () => {
     if (!(v >= 0)){ $("splitErr").textContent = "Enter a number of 0 or more for " + c + "."; return; }
     out[c] = Math.round(v*100)/100;
   }
-  state.symbol = $("symbolInput").value.trim() || "$";
+  if (!(await confirmDialog("Save changes to this month's split?", "Save"))) return;
+  state.symbol = $("symbolInput").value.trim() || "₹";
   state.alloc[view] = out;
   $("splitPanel").classList.add("hidden");
   render(); await save();
@@ -487,6 +519,7 @@ $("chips").addEventListener("change", e => { if (e.target.name === "cat") select
 $("list").addEventListener("click", async e => {
   const b = e.target.closest(".x"); if (!b) return;
   const id = Number(b.dataset.id);
+  if (!(await confirmDialog("Delete this entry from your history? This can't be undone.", "Delete", true))) return;
   if (b.dataset.kind === "in") state.income = state.income.filter(x => x.id !== id);
   else state.expenses = state.expenses.filter(x => x.id !== id);
   render(); await save();
