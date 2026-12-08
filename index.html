@@ -102,10 +102,19 @@ button{cursor:pointer}
 .dlg button{min-height:44px;padding:0 18px;border-radius:12px;border:1px solid var(--line);background:var(--surface);font-weight:600}
 .dlg button.ok{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
 .dlg button.danger{background:var(--warn);color:#fff;border-color:var(--warn)}
+.actions{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;margin-bottom:10px}
+.actbtn{min-height:48px;padding:0 6px;border:1px solid var(--line);border-radius:12px;background:var(--surface);font-weight:650;font-size:.92rem}
+.actbtn.main{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+.pagehead{display:flex;align-items:center;gap:12px;margin-bottom:16px}
+.pagehead h1{font-size:1.15rem;font-weight:650;margin:0}
+select.input{appearance:auto}
+.hcount{font-size:.82rem;color:var(--muted);margin:10px 0 0;min-height:1.2em}
 </style>
 </head>
 <body>
 <div class="wrap">
+
+<div id="pageHome">
 
   <div class="month">
     <button class="nav" id="prev" aria-label="Previous month">&#8249;</button>
@@ -128,11 +137,75 @@ button{cursor:pointer}
 
   <div class="cats" id="cats"></div>
 
-  <button class="link" id="splitBtn">Edit split</button>
+  <div class="actions">
+    <button class="actbtn main" id="openIncome">Add money</button>
+    <button class="actbtn" id="splitBtn">Edit split</button>
+  </div>
   <button class="link hidden" id="notifyBtn">Turn on phone alerts</button>
 
-  <section class="panel hidden" id="splitPanel">
-    <h2>Split for this month</h2>
+<section class="panel">
+  <h2>Add expense</h2>
+  <p class="lbl">Category</p>
+  <div class="chips" id="chips" role="radiogroup" aria-label="Category"></div>
+  <div class="field">
+    <label for="amountInput">Amount</label>
+    <input class="input" id="amountInput" inputmode="decimal" placeholder="0.00">
+  </div>
+  <div class="row" style="margin-top:10px">
+    <div class="field">
+      <label for="dateInput">Date</label>
+      <input class="input" id="dateInput" type="date">
+    </div>
+    <div class="field">
+      <label for="timeInput">Time</label>
+      <input class="input" id="timeInput" type="time">
+    </div>
+  </div>
+  <div class="field" style="margin-top:10px">
+    <label for="noteInput">Note</label>
+    <input class="input" id="noteInput" maxlength="60" placeholder="e.g. Weekly groceries">
+  </div>
+  <p class="err" id="err" role="alert"></p>
+  <button class="primary" id="addBtn" style="margin-top:0">Add expense</button>
+</section>
+
+  <section class="panel">
+    <h2>History</h2>
+    <input class="input" id="hSearch" type="search" placeholder="Search amount, note, time or date" aria-label="Search history">
+    <div class="row" style="margin-top:10px">
+      <div class="field">
+        <label for="fType">Type</label>
+        <select class="input" id="fType">
+          <option value="all">All</option>
+          <option value="out">Spent</option>
+          <option value="in">Received</option>
+        </select>
+      </div>
+      <div class="field">
+        <label for="fCat">Category</label>
+        <select class="input" id="fCat"></select>
+      </div>
+    </div>
+    <div class="row" style="margin-top:10px;align-items:flex-end">
+      <div class="field">
+        <label for="fDate">Date</label>
+        <input class="input" id="fDate" type="date">
+      </div>
+      <button class="secondary" id="fClear">Clear</button>
+    </div>
+    <p class="hcount" id="hCount" aria-live="polite"></p>
+    <div id="list"></div>
+  </section>
+
+</div>
+
+<div id="pageSplit" class="hidden">
+  <div class="pagehead">
+    <button class="nav" id="backSplit" aria-label="Back">&#8249;</button>
+    <h1>Edit split</h1>
+  </div>
+  <section class="panel" id="splitPanel">
+    <h2 id="splitTitle">Split for this month</h2>
     <div id="splitRows"></div>
     <div class="row" style="margin-top:12px">
       <input class="input" id="newCat" maxlength="20" placeholder="New category" aria-label="New category name">
@@ -148,7 +221,13 @@ button{cursor:pointer}
     <p class="err" id="splitErr" role="alert"></p>
     <button class="primary" id="saveSplit" style="margin-top:0">Save split</button>
   </section>
+</div>
 
+<div id="pageIncome" class="hidden">
+  <div class="pagehead">
+    <button class="nav" id="backIncome" aria-label="Back">&#8249;</button>
+    <h1>Add money</h1>
+  </div>
   <section class="panel">
     <h2>Money received</h2>
     <p class="lbl">Add it to a category</p>
@@ -176,37 +255,8 @@ button{cursor:pointer}
     <p class="err" id="inErr" role="alert"></p>
     <button class="primary" id="inBtn" style="margin-top:0">Add money</button>
   </section>
+</div>
 
-  <section class="panel">
-    <h2>Add expense</h2>
-    <p class="lbl">Category</p>
-    <div class="chips" id="chips" role="radiogroup" aria-label="Category"></div>
-    <div class="field">
-      <label for="amountInput">Amount</label>
-      <input class="input" id="amountInput" inputmode="decimal" placeholder="0.00">
-    </div>
-    <div class="row" style="margin-top:10px">
-      <div class="field">
-        <label for="dateInput">Date</label>
-        <input class="input" id="dateInput" type="date">
-      </div>
-      <div class="field">
-        <label for="timeInput">Time</label>
-        <input class="input" id="timeInput" type="time">
-      </div>
-    </div>
-    <div class="field" style="margin-top:10px">
-      <label for="noteInput">Note</label>
-      <input class="input" id="noteInput" maxlength="60" placeholder="e.g. Weekly groceries">
-    </div>
-    <p class="err" id="err" role="alert"></p>
-    <button class="primary" id="addBtn" style="margin-top:0">Add expense</button>
-  </section>
-
-  <section class="panel">
-    <h2>History</h2>
-    <div id="list"></div>
-  </section>
 
 </div>
 <div class="toasts" id="toasts"></div>
@@ -240,6 +290,7 @@ let state = {
 };
 let view = ymOf(new Date());
 let selectedCat = null, selectedInCat = null;
+let fQuery = "", fType = "all", fCat = "", fDate = "";
 let timeTouched = false, inTimeTouched = false;
 const $ = id => document.getElementById(id);
 
@@ -380,10 +431,52 @@ function render(){
   ).join("");
   setNowDefaults();
 
+  $("fCat").innerHTML = '<option value="">All categories</option>' + state.cats.map(c => '<option value="' + esc(c) + '">' + esc(c) + '</option>').join("");
+  if (fCat && !state.cats.includes(fCat)) fCat = "";
+  $("fCat").value = fCat;
+  const lastDay = new Date(y, m, 0).getDate();
+  $("fDate").min = view + "-01";
+  $("fDate").max = view + "-" + String(lastDay).padStart(2,"0");
+  if (fDate && !fDate.startsWith(view)){ fDate = ""; $("fDate").value = ""; }
+  renderHistory();
+  updateNotifyBtn();
+}
+
+/* ---------- history: filter + search ---------- */
+function searchText(e){
+  const [yy,mm,dd] = e.date.split("-").map(Number);
+  const d = new Date(yy,mm-1,dd);
+  return [
+    String(e.amount), e.amount.toLocaleString(undefined,{maximumFractionDigits:2}), money(e.amount),
+    e.note || "",
+    e.time || "", fmtTime(e.time),
+    e.date,
+    d.toLocaleDateString(undefined,{weekday:"long",month:"long",day:"numeric",year:"numeric"}),
+    d.toLocaleDateString(undefined,{month:"short",day:"numeric"})
+  ].join(" | ").replace(/\s/g," ").toLowerCase();
+}
+function renderHistory(){
+  const monthExp = state.expenses.filter(e => e.date.startsWith(view));
+  const monthIn = state.income.filter(e => e.date.startsWith(view));
   const all = monthExp.map(e => Object.assign({kind:"out"}, e)).concat(monthIn.map(e => Object.assign({kind:"in"}, e)));
   all.sort((a,b) => b.date.localeCompare(a.date) || (b.time||"").localeCompare(a.time||"") || b.id - a.id);
+
+  const q = fQuery.trim().toLowerCase().replace(/\s+/g," ");
+  const qNoSym = q.split(state.symbol.toLowerCase()).join("").trim();
+  const active = !!(q || fType !== "all" || fCat || fDate);
+  const shown = all.filter(e => {
+    if (fType !== "all" && e.kind !== fType) return false;
+    if (fCat && e.cat !== fCat) return false;
+    if (fDate && e.date !== fDate) return false;
+    if (q){
+      const t = searchText(e);
+      if (!t.includes(q) && !(qNoSym && t.includes(qNoSym))) return false;
+    }
+    return true;
+  });
+
   let html = "", last = "";
-  all.forEach(e => {
+  shown.forEach(e => {
     if (e.date !== last){
       last = e.date;
       const [yy,mm,dd] = e.date.split("-").map(Number);
@@ -395,9 +488,29 @@ function render(){
       '<span class="amt' + (isIn ? ' in' : '') + '">' + (isIn ? "+" : "") + money(e.amount) + '</span>' +
       '<button class="x" data-id="' + e.id + '" data-kind="' + e.kind + '" aria-label="Delete entry">&times;</button></div>';
   });
-  $("list").innerHTML = html || '<p class="empty">Nothing yet this month.</p>';
-  updateNotifyBtn();
+  if (!all.length) html = '<p class="empty">Nothing yet this month.</p>';
+  else if (!shown.length) html = '<p class="empty">No entries match your search or filters.</p>';
+  $("list").innerHTML = html;
+  $("hCount").textContent = active && all.length ? "Showing " + shown.length + " of " + all.length : "";
+  $("fClear").disabled = !active;
 }
+$("hSearch").addEventListener("input", e => { fQuery = e.target.value; renderHistory(); });
+$("fType").addEventListener("change", e => { fType = e.target.value; renderHistory(); });
+$("fCat").addEventListener("change", e => { fCat = e.target.value; renderHistory(); });
+$("fDate").addEventListener("change", e => { fDate = e.target.value; renderHistory(); });
+$("fClear").onclick = () => {
+  fQuery = ""; fType = "all"; fCat = ""; fDate = "";
+  $("hSearch").value = ""; $("fType").value = "all"; $("fCat").value = ""; $("fDate").value = "";
+  renderHistory();
+};
+
+/* ---------- pages ---------- */
+function showPage(name){
+  ["Home","Split","Income"].forEach(n => $("page" + n).classList.toggle("hidden", n.toLowerCase() !== name));
+  window.scrollTo(0, 0);
+}
+$("openIncome").onclick = () => { $("inErr").textContent = ""; setNowDefaults(); showPage("income"); $("inAmount").focus(); };
+$("backSplit").onclick = $("backIncome").onclick = () => showPage("home");
 
 /* ---------- split editor ---------- */
 let draft = {};
@@ -408,8 +521,9 @@ function openSplit(){
   $("symbolInput").value = state.symbol;
   $("splitErr").textContent = "";
   renderSplitRows();
-  $("splitPanel").classList.remove("hidden");
-  $("splitPanel").scrollIntoView({behavior:"smooth", block:"start"});
+  const [sy,sm] = view.split("-").map(Number);
+  $("splitTitle").textContent = "Split for " + new Date(sy,sm-1,1).toLocaleDateString(undefined,{month:"long",year:"numeric"});
+  showPage("split");
 }
 function readDraft(){
   document.querySelectorAll("#splitRows input").forEach(i => { draft[i.dataset.cat] = i.value; });
@@ -463,7 +577,7 @@ $("saveSplit").onclick = async () => {
   if (!(await confirmDialog("Save changes to this month's split?", "Save"))) return;
   state.symbol = $("symbolInput").value.trim() || "₹";
   state.alloc[view] = out;
-  $("splitPanel").classList.add("hidden");
+  showPage("home");
   render(); await save();
 };
 $("splitBtn").onclick = openSplit;
@@ -484,6 +598,7 @@ async function addIncome(){
   selectedInCat = cat;
   const ym = date.slice(0,7);
   if (ym !== view) view = ym;
+  showPage("home");
   render();
   showToast("Added " + money(amount) + " to " + cat, true);
   await save();
@@ -527,7 +642,7 @@ $("list").addEventListener("click", async e => {
 function changeMonth(n){
   view = shift(view, n);
   $("dateInput").value = ""; $("inDate").value = "";
-  $("splitPanel").classList.add("hidden");
+  fDate = ""; $("fDate").value = "";
   render();
 }
 $("prev").onclick = () => changeMonth(-1);
